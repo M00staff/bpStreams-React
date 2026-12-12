@@ -1,74 +1,77 @@
-## To run locally:
-#### `Pull down`
-#### `NPM Install`
-#### `NPM run backend`
-#### `NPM start`
+# bpStreams
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+Stream live recordings of **Brothers Past** and **The Disco Biscuits** from the
+[Internet Archive Live Music Archive](https://archive.org/details/etree).
 
-## Available Scripts
+Pick a band, a year and a night, then hit play. When a show has several
+recordings (different tapers or sources), you can switch between them.
 
-In the project directory, you can run:
+## How it works
 
-### `npm start`
+It's a static single-page app with no backend. The browser calls archive.org
+directly. Both APIs it uses allow cross-origin requests.
 
-Runs the app in the development mode.<br>
-Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
+| What                       | Endpoint                                                                                             |
+| -------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Every show for a band      | `https://archive.org/advancedsearch.php?q=collection:<Collection>` (one request, cached for 6 hours) |
+| A show's setlist and files | `https://archive.org/metadata/<identifier>`                                                          |
+| Audio                      | `https://archive.org/download/<identifier>/<file>.mp3`                                               |
 
-The page will reload if you make edits.<br>
-You will also see any lint errors in the console.
+Recordings are grouped by date into shows. For each track the app plays the
+VBR MP3 file when one exists and falls back to Ogg.
 
-### `npm test`
+### Stack
 
-Launches the test runner in the interactive watch mode.<br>
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+Vite, React 19, TypeScript (strict), Tailwind CSS v4, TanStack Query,
+React Router, Zustand (player state), Vitest + Testing Library, Playwright.
 
-### `npm run build`
+```
+src/
+  api/          archive.org client, parsing, React Query hooks
+  config/       bands.ts — add a band here
+  components/   layout, player bar, shared UI
+  pages/        home, band (years + shows), show (setlist)
+  store/        player queue/state
+```
 
-Builds the app for production to the `build` folder.<br>
-It correctly bundles React in production mode and optimizes the build for the best performance.
+### Adding a band
 
-The build is minified and the filenames include the hashes.<br>
-Your app is ready to be deployed!
+Add an entry to `src/config/bands.ts` with the band's archive.org collection
+identifier (the `collection:` value in an archive.org search URL). The new
+band gets its own home-page card, nav link and routes.
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+## Development
 
-### `npm run eject`
+Requires Node 22.12+ (Node 24 LTS recommended, see `.nvmrc`).
 
-**Note: this is a one-way operation. Once you `eject`, you can’t go back!**
+```sh
+npm install
+npm run dev          # http://localhost:5173
+npm run test         # unit + component tests (watch mode)
+npm run lint
+npm run typecheck
+npm run build        # outputs dist/
+npm run test:e2e     # Playwright smoke tests against the real archive.org
+```
 
-If you aren’t satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+Run `npx playwright install chromium` once before the first e2e run.
 
-Instead, it will copy all the configuration files and the transitive dependencies (Webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you’re on your own.
+## Deploying to Cloudflare Pages
 
-You don’t have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn’t feel obligated to use this feature. However we understand that this tool wouldn’t be useful if you couldn’t customize it when you are ready for it.
+1. Cloudflare dashboard → **Workers & Pages** → **Create** → **Pages** →
+   **Connect to Git**, then pick this repository.
+2. Build settings:
+   - Framework preset: **None** (or Vite)
+   - Build command: `npm run build`
+   - Build output directory: `dist`
+   - Production branch: `master`
+3. Deploy. Cloudflare reads `.nvmrc` for the Node version. Every push to
+   `master` deploys to production, and each branch or PR gets a preview URL.
 
-## Learn More
+Deep links such as `/disco-biscuits/show/<id>` work without extra
+configuration. When a Pages project has no `404.html`, Cloudflare serves
+`index.html` for unknown paths. `public/_headers` sets long-lived caching for
+the hashed assets.
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: https://facebook.github.io/create-react-app/docs/code-splitting
-
-### Analyzing the Bundle Size
-
-This section has moved here: https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size
-
-### Making a Progressive Web App
-
-This section has moved here: https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app
-
-### Advanced Configuration
-
-This section has moved here: https://facebook.github.io/create-react-app/docs/advanced-configuration
-
-### Deployment
-
-This section has moved here: https://facebook.github.io/create-react-app/docs/deployment
-
-### `npm run build` fails to minify
-
-This section has moved here: https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify
+To deploy from your machine instead of through Git:
+`npx wrangler pages deploy dist --project-name bpstreams`.
