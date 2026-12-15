@@ -47,7 +47,7 @@ export function Layout() {
       <footer
         className={`border-t border-zinc-200 px-4 py-8 text-center text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400 ${hasPlayer ? 'pb-36 sm:pb-28' : ''}`}
       >
-        <p className="mx-auto max-w-xl italic">“{lyric}”</p>
+        <p className="mx-auto max-w-xl italic">{lyric}</p>
         <p className="mt-4">
           Recordings stream from the{' '}
           <a
